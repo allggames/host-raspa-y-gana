@@ -92,11 +92,46 @@ async function redeem(p,button){
   feedback('✅ Premio canjeado y registrado.');await refresh();
  }catch(error){feedback('Error: '+error.message);button.disabled=false;}
 }
+
+let wheelStatusBusy=false;
+async function loadWheelStatus(){
+ const button=$('wheel-toggle');
+ button.disabled=true;
+ try{
+  const data=await invoke('host_wheel_public_status');
+  const enabled=data?.enabled===true;
+  $('wheel-state').textContent=enabled?'🟢 RULETA ACTIVA':'🔴 RULETA DESACTIVADA';
+  $('wheel-state').style.color=enabled?'#a7efae':'#ffb1a5';
+  button.textContent=enabled?'DESACTIVAR RULETA':'ACTIVAR RULETA';
+  button.dataset.enabled=String(enabled);
+  $('wheel-switch-feedback').textContent=enabled?'Los clientes pueden participar.':'Los clientes verán el aviso de que hoy no está activa.';
+ }catch(error){
+  $('wheel-state').textContent='No pudimos consultar el estado';
+  $('wheel-switch-feedback').textContent=error.message;
+  button.dataset.enabled='unknown';
+ }finally{button.disabled=button.dataset.enabled==='unknown';}
+}
+async function toggleWheel(){
+ if(wheelStatusBusy)return;
+ const button=$('wheel-toggle');
+ const isEnabled=button.dataset.enabled==='true';
+ if(!['true','false'].includes(button.dataset.enabled))return;
+ if(!confirm(isEnabled?'¿Desactivar la ruleta ahora? Nadie podrá generar premios nuevos.':'¿Activar la ruleta ahora y permitir que los clientes participen?'))return;
+ wheelStatusBusy=true;button.disabled=true;
+ $('wheel-switch-feedback').textContent='Guardando el cambio...';
+ try{
+  await invoke('host_wheel_admin_set_status',{p_enabled:!isEnabled});
+  await loadWheelStatus();
+ }catch(error){$('wheel-switch-feedback').textContent='No se pudo cambiar el estado: '+error.message;button.disabled=false;}
+ finally{wheelStatusBusy=false;}
+}
+$('wheel-toggle').addEventListener('click',toggleWheel);
+
 function selectGame(game){
  $('scratch-dashboard').hidden=game!=='scratch';$('wheel-dashboard').hidden=game!=='wheel';
  $('tab-scratch').className=game==='scratch'?'primary':'secondary';$('tab-wheel').className=game==='wheel'?'primary':'secondary';
  $('tab-scratch').setAttribute('aria-pressed',String(game==='scratch'));$('tab-wheel').setAttribute('aria-pressed',String(game==='wheel'));
- if(game==='wheel')refresh();
+ if(game==='wheel'){refresh();loadWheelStatus();}
 }
 $('tab-scratch').addEventListener('click',()=>selectGame('scratch'));
 $('tab-wheel').addEventListener('click',()=>selectGame('wheel'));
