@@ -13,12 +13,18 @@ function todayArgentina(){
 function dayLabel(iso){if(!iso)return 'TODAS LAS FECHAS';const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y;}
 function chooseDay(value){selectedDay=value;$('wheel-date').value=value;offset=0;refresh();}
 function renderDays(){
- const box=$('wheel-days');box.replaceChildren();
+ const select=$('wheel-days-select');
+ select.replaceChildren();
+ const placeholder=document.createElement('option');
+ placeholder.value='';placeholder.textContent='Elegir fecha anterior…';
+ select.append(placeholder);
  for(const day of availableDays){
-  const button=el('button','',dayLabel(day.day)+' · '+day.total);
-  button.type='button';button.setAttribute('aria-pressed',String(selectedDay===day.day));
-  button.addEventListener('click',()=>chooseDay(day.day));box.append(button);
+  const option=document.createElement('option');
+  option.value=day.day;
+  option.textContent=dayLabel(day.day)+' · '+day.total+' participaciones';
+  select.append(option);
  }
+ select.value=availableDays.some(day=>day.day===selectedDay)?selectedDay:'';
 }
 function feedback(message){$('wheel-feedback').textContent=message;}
 function remainingTime(expiresAt){
@@ -140,6 +146,7 @@ $('wheel-date').value=selectedDay;
 $('wheel-date').addEventListener('change',event=>chooseDay(event.target.value));
 $('wheel-today').addEventListener('click',()=>chooseDay(todayArgentina()));
 $('wheel-all').addEventListener('click',()=>chooseDay(''));
+$('wheel-days-select').addEventListener('change',event=>{if(event.target.value)chooseDay(event.target.value);});
 $('wheel-filter').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{offset=0;refresh();},250);});
 $('wheel-prev').addEventListener('click',()=>{offset=Math.max(0,offset-pageSize);refresh();});
 $('wheel-next').addEventListener('click',()=>{offset+=pageSize;refresh();});
