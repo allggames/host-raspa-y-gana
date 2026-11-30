@@ -9,14 +9,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./admin.css?v=4">
 <script type="module" src="./admin.js?v=4"></script>
-<script type="module" src="./wheel-admin.js?v=5"></script>
+<script type="module" src="./wheel-admin.js?v=6"></script>
 <style>
 #wheel-dashboard .wheel-date-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}
 #wheel-dashboard .wheel-date-filters label{font-size:12px;font-weight:800}
 #wheel-dashboard input[type="date"]{display:block;margin-top:6px;padding:11px;border:1px solid #b96a31;background:#1b1311;color:#fff;border-radius:9px;font:700 14px Barlow,sans-serif}
-#wheel-dashboard .wheel-days{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
-#wheel-dashboard .wheel-days button{padding:9px 12px;border-radius:10px;border:1px solid #a8582c;background:#301712;color:#f8c77a;font-weight:800;cursor:pointer}
-#wheel-dashboard .wheel-days button[aria-pressed="true"]{background:#e8a927;color:#27120b;border-color:#ffe198}
+#wheel-dashboard .wheel-date-filters{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:14px 0 16px}
+#wheel-dashboard .wheel-date-filters button{min-height:44px}
+#wheel-dashboard .wheel-days{margin:0;min-width:min(100%,255px);flex:1;max-width:320px}
+#wheel-dashboard .wheel-days label{display:block;font-size:12px;font-weight:800;margin:0}
+#wheel-dashboard .wheel-days select{display:block;width:100%;height:44px;margin-top:6px;padding:0 11px;border:1px solid #a8582c;border-radius:9px;background:#211310;color:#ffda89;font:700 14px Barlow,sans-serif;cursor:pointer}
+#wheel-dashboard .wheel-days select:focus{outline:2px solid #f6b632;outline-offset:2px}
+#wheel-dashboard .wheel-date-filters .secondary{padding:11px 15px;white-space:nowrap}
+@media(max-width:610px){#wheel-dashboard .wheel-date-filters label:first-child{width:100%}#wheel-dashboard .wheel-date-filters label:first-child input{width:100%}#wheel-dashboard .wheel-days{min-width:100%;max-width:none}#wheel-dashboard .wheel-date-filters button{flex:1}}
 #wheel-dashboard .wheel-day-label{display:inline-block;width:max-content;border-radius:6px;padding:3px 8px;background:#4b2518;color:#ffda8b;font-size:11px;font-weight:800}
 
 #wheel-switch{border:2px solid #b56a27;background:linear-gradient(140deg,#421c12,#1d100c);}
@@ -128,9 +133,14 @@
         <div class="wheel-date-filters">
           <label>FECHA DE PARTICIPACIÓN<input id="wheel-date" type="date" aria-label="Filtrar por fecha de participación" /></label>
           <button type="button" id="wheel-today" class="secondary">HOY</button>
-          <button type="button" id="wheel-all" class="secondary">TODAS LAS FECHAS</button>
+          <button type="button" id="wheel-all" class="secondary">TODAS</button>
+          <div id="wheel-days" class="wheel-days">
+            <label for="wheel-days-select">HISTORIAL DE DÍAS</label>
+            <select id="wheel-days-select" aria-label="Elegir día con participaciones">
+              <option value="">Elegir fecha anterior…</option>
+            </select>
+          </div>
         </div>
-        <div id="wheel-days" class="wheel-days" aria-label="Días con participaciones"></div>
         <label>Buscar en la fecha seleccionada por nombre, teléfono, premio o código<input id="wheel-filter" placeholder="Buscar jugador o premio" autocomplete="off" /></label>
         <p id="wheel-feedback" class="feedback" role="status"></p>
         <div id="wheel-list" class="pending-list"></div>
