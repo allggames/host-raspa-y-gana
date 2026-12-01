@@ -275,3 +275,61 @@ $("redeem").addEventListener("click",()=>{
   if(!session)return;
   try{await enter();}catch(err){$("login-message").textContent=err.message;dashboardVisible(false);}
 })();
+
+/* Navidad HOST: usa la misma sesión administrativa con MFA. */
+let christmasLoading=false,christmasGeneration=0;
+function selectChristmas(){
+  for(const game of ['scratch','wheel','christmas']){
+    $(game+'-dashboard').hidden=game!=='christmas';
+    const tab=$('tab-'+game);tab.className=game==='christmas'?'primary':'secondary';tab.setAttribute('aria-pressed',String(game==='christmas'));
+  }
+  loadChristmas();
+}
+function leaveChristmas(){
+  $('christmas-dashboard').hidden=true;
+  $('tab-christmas').className='secondary';
+  $('tab-christmas').setAttribute('aria-pressed','false');
+  christmasGeneration++;christmasLoading=false;
+}
+async function loadChristmas(){
+  if(christmasLoading)return;
+  if($('dashboard').hidden)return;
+  const generation=++christmasGeneration;
+  christmasLoading=true;$('christmas-refresh').disabled=true;
+  $('christmas-status').textContent='Cargando calendario...';
+  try{
+    const {data,error}=await db.from('host_christmas_days').select('day,prize,terms,published').order('day');
+    if(generation!==christmasGeneration)return;
+    if(error)throw error;
+    if(data.length!==25)throw Error('No se pudieron cargar los 25 días. Verificá tu acceso con doble factor.');
+    const grid=$('christmas-days');grid.replaceChildren();
+    for(const item of data){
+      const form=document.createElement('form');form.className='christmas-day';
+      const title=document.createElement('h3');title.textContent='DÍA '+item.day+' · DICIEMBRE';
+      const prizeLabel=document.createElement('label');prizeLabel.textContent='Premio';
+      const prize=document.createElement('input');prize.value=item.prize;prize.maxLength=240;prize.placeholder='Ej.: 20% de descuento';prizeLabel.append(prize);
+      const termsLabel=document.createElement('label');termsLabel.textContent='Condiciones (opcional)';
+      const terms=document.createElement('textarea');terms.value=item.terms;terms.maxLength=500;terms.rows=2;terms.placeholder='Ej.: válido con una compra';termsLabel.append(terms);
+      const pubLabel=document.createElement('label');pubLabel.className='christmas-publish';
+      const pub=document.createElement('input');pub.type='checkbox';pub.checked=item.published;pubLabel.append(pub,document.createTextNode('Mostrar el premio en su fecha (sin canje)'));
+      const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='GUARDAR DÍA '+item.day;
+      const feedback=document.createElement('p');feedback.className='feedback';feedback.setAttribute('role','status');feedback.textContent=item.prize?'Configurado':'Sin premio configurado';
+      form.append(title,prizeLabel,termsLabel,pubLabel,save,feedback);
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(pub.checked&&!prize.value.trim()){feedback.textContent='Escribí un premio antes de mostrarlo.';return;}
+        save.disabled=true;feedback.textContent='Guardando...';
+        try{
+          const {data,error}=await db.from('host_christmas_days').update({prize:prize.value.trim(),terms:terms.value.trim(),published:pub.checked}).eq('day',item.day).select('day').single();
+          if(error||!data)throw error||Error('No se guardó el día.');
+          feedback.textContent='✓ Guardado correctamente';
+        }catch(err){feedback.textContent='Error: '+err.message;}finally{save.disabled=false;}
+      });
+      grid.append(form);
+    }
+    $('christmas-status').textContent='25 días · Guardá cada día por separado.';
+  }catch(err){if(generation===christmasGeneration)$('christmas-status').textContent='No se pudo cargar: '+err.message;}
+  finally{if(generation===christmasGeneration){christmasLoading=false;$('christmas-refresh').disabled=false;}}
+}
+$('tab-christmas')?.addEventListener('click',selectChristmas);
+$('christmas-refresh')?.addEventListener('click',()=>{if(confirm('¿Actualizar? Se perderán los cambios sin guardar.'))loadChristmas();});
+for(const id of ['tab-scratch','tab-wheel','logout'])$(id)?.addEventListener('click',()=>{if($('christmas-dashboard'))leaveChristmas();if(id==='logout')$('christmas-days')?.replaceChildren();});
