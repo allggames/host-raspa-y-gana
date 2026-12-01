@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./admin.css?v=4">
-<script type="module" src="./admin.js?v=4"></script>
+<script type="module" src="./admin.js?v=5"></script>
 <script type="module" src="./wheel-admin.js?v=6"></script>
 <style>
 #wheel-dashboard .wheel-date-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}
@@ -29,6 +29,14 @@
 #wheel-switch .wheel-state{font-size:15px;font-weight:900;color:#ffd06d}
 #wheel-switch button{font-weight:900;cursor:pointer}
 #wheel-switch button:disabled{opacity:.55;cursor:wait}
+#christmas-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:14px}
+.christmas-day{min-width:0;padding:16px;border:1px solid #7f4329;border-radius:12px;background:linear-gradient(150deg,#32160f,#18100d);display:grid;gap:10px}
+.christmas-day h3{color:#ffd05a;margin:0;font-size:18px}
+.christmas-day textarea{display:block;width:100%;margin-top:6px;background:#1b1311;color:#fff;border:1px solid #985d35;border-radius:8px;padding:10px;font:inherit;resize:vertical}
+.christmas-day .christmas-publish{display:flex;align-items:center;gap:8px;font-size:13px}
+.christmas-day .christmas-publish input{width:auto;min-height:0;margin:0;accent-color:#ffbb28}
+.christmas-day .feedback{margin:0;min-height:18px}
+.game-tabs{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -50,6 +58,7 @@
     <nav class="game-tabs" aria-label="Elegir juego">
       <button type="button" id="tab-scratch" class="primary" aria-pressed="true">🎟️ RASPA Y GANÁ</button>
       <button type="button" id="tab-wheel" class="secondary" aria-pressed="false">🎰 RULETA HOST</button>
+      <button type="button" id="tab-christmas" class="secondary" aria-pressed="false">🎄 NAVIDAD HOST</button>
     </nav>
     <div id="scratch-dashboard">
     <div class="stats" aria-label="Estadísticas de tarjetas">
@@ -145,6 +154,14 @@
         <p id="wheel-feedback" class="feedback" role="status"></p>
         <div id="wheel-list" class="pending-list"></div>
         <div class="pending-pagination"><button id="wheel-prev" class="secondary" type="button" hidden>Anterior</button><span id="wheel-page" class="muted"></span><button id="wheel-next" class="secondary" type="button" hidden>Siguiente</button></div>
+      </section>
+    </div>
+    <div id="christmas-dashboard" hidden>
+      <section class="panel">
+        <div class="pending-header"><div><p class="eyebrow">CALENDARIO DE ADVIENTO · 2026</p><h2>NAVIDAD HOST</h2></div><button type="button" class="secondary" id="christmas-refresh">Actualizar</button></div>
+        <p class="muted">Configurá un premio por día, del 1 al 25 de diciembre. Solo se podrá mostrar en su fecha, a partir de las 00:00 de Argentina. La emisión y validación de cupones todavía no están habilitadas.</p>
+        <p class="feedback" role="status" id="christmas-status"></p>
+        <div id="christmas-days"></div>
       </section>
     </div>
   </section>
