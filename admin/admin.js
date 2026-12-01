@@ -283,7 +283,7 @@ function selectChristmas(){
     $(game+'-dashboard').hidden=game!=='christmas';
     const tab=$('tab-'+game);tab.className=game==='christmas'?'primary':'secondary';tab.setAttribute('aria-pressed',String(game==='christmas'));
   }
-  loadChristmas();
+  loadChristmas();loadChristmasSwitch();loadChristmasHistory();
 }
 function leaveChristmas(){
   $('christmas-dashboard').hidden=true;
@@ -311,7 +311,7 @@ async function loadChristmas(){
       const termsLabel=document.createElement('label');termsLabel.textContent='Condiciones (opcional)';
       const terms=document.createElement('textarea');terms.value=item.terms;terms.maxLength=500;terms.rows=2;terms.placeholder='Ej.: válido con una compra';termsLabel.append(terms);
       const pubLabel=document.createElement('label');pubLabel.className='christmas-publish';
-      const pub=document.createElement('input');pub.type='checkbox';pub.checked=item.published;pubLabel.append(pub,document.createTextNode('Mostrar el premio en su fecha (sin canje)'));
+      const pub=document.createElement('input');pub.type='checkbox';pub.checked=item.published;pubLabel.append(pub,document.createTextNode('Habilitar este premio en su fecha'));
       const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='GUARDAR DÍA '+item.day;
       const feedback=document.createElement('p');feedback.className='feedback';feedback.setAttribute('role','status');feedback.textContent=item.prize?'Configurado':'Sin premio configurado';
       form.append(title,prizeLabel,termsLabel,pubLabel,save,feedback);
@@ -333,3 +333,51 @@ async function loadChristmas(){
 $('tab-christmas')?.addEventListener('click',selectChristmas);
 $('christmas-refresh')?.addEventListener('click',()=>{if(confirm('¿Actualizar? Se perderán los cambios sin guardar.'))loadChristmas();});
 for(const id of ['tab-scratch','tab-wheel','logout'])$(id)?.addEventListener('click',()=>{if($('christmas-dashboard'))leaveChristmas();if(id==='logout')$('christmas-days')?.replaceChildren();});
+
+let navHistoryPage=0,navHistoryRequest=0;
+async function loadChristmasSwitch(){
+ const b=$('nav-toggle');b.disabled=true;
+ try{const {data,error}=await db.from('host_christmas_settings').select('enabled').eq('id',1).single();if(error)throw error;b.dataset.enabled=String(data.enabled);b.textContent=data.enabled?'DESACTIVAR NAVIDAD':'ACTIVAR NAVIDAD';$('nav-state').textContent=data.enabled?'PROMOCIÓN ACTIVA':'PROMOCIÓN DESACTIVADA';b.disabled=false;}
+ catch(e){$('nav-state').textContent='Error: '+e.message;}
+}
+$('nav-toggle')?.addEventListener('click',async()=>{
+ const b=$('nav-toggle'),enabled=b.dataset.enabled!=='true';
+ if(!confirm(enabled?'¿Activar la emisión de premios configurados para Navidad?':'¿Pausar nuevos premios de Navidad?'))return;
+ b.disabled=true;
+ try{const {data,error}=await db.from('host_christmas_settings').update({enabled}).eq('id',1).select('enabled').single();if(error||!data)throw error||Error('No se guardó');await loadChristmasSwitch();}
+ catch(e){$('nav-state').textContent='Error: '+e.message;b.disabled=false;}
+});
+async function loadChristmasHistory(){
+ if($('dashboard').hidden)return;
+ const seq=++navHistoryRequest,day=$('nav-history-day').value,filter=$('nav-history-search').value.trim(),state=$('nav-history-state').value;
+ const now=new Date().toISOString();
+ $('nav-history-feedback').textContent='Cargando...';
+ try{
+  let q=db.from('host_christmas_claims').select('day,phone,name,claim_code,prize,terms,claimed_at,expires_at,redeemed_at',{count:'exact'});
+  if(day)q=q.eq('day',Number(day));
+  if(state==='redeemed')q=q.not('redeemed_at','is',null);
+  if(state==='pending')q=q.is('redeemed_at',null).gt('expires_at',now);
+  if(state==='expired')q=q.is('redeemed_at',null).lte('expires_at',now);
+  if(filter){const safe=filter.replace(/[^\p{L}\p{N} -]/gu,'');if(safe)q=q.or('name.ilike.%'+safe+'%,phone.ilike.%'+safe+'%,claim_code.ilike.%'+safe+'%');}
+  const {data,error,count}=await q.order('claimed_at',{ascending:false}).range(navHistoryPage*20,navHistoryPage*20+19);
+  if(seq!==navHistoryRequest||$('christmas-dashboard').hidden)return;
+  if(error)throw error;
+  const list=$('nav-history-list');list.replaceChildren();
+  for(const p of data){
+   const card=document.createElement('article');card.className='pending-card';const info=document.createElement('div');info.className='pending-details';
+   const expired=Date.parse(p.expires_at)<=Date.now();
+   for(const [tag,value] of [['strong','DÍA '+p.day+' · '+p.name],['span',p.phone],['strong',p.prize],['small',p.terms],['small','Código: '+p.claim_code],['small','Vence: '+formattedDate(p.expires_at)],['small',p.redeemed_at?'CANJEADO: '+formattedDate(p.redeemed_at):expired?'VENCIDO':'PENDIENTE']]){const el=document.createElement(tag);el.textContent=value;info.append(el);}
+   card.append(info);
+   if(!p.redeemed_at&&!expired){const btn=document.createElement('button');btn.className='primary';btn.textContent='MARCAR ENTREGADO';btn.onclick=async()=>{if(!confirm('¿Confirmás que ya entregaste '+p.prize+' a '+p.name+'?'))return;btn.disabled=true;try{const {data,error}=await db.rpc('host_christmas_redeem',{p_code:p.claim_code});if(error||data!==true)throw error||Error('El cupón ya no está disponible.');await loadChristmasHistory();}catch(e){$('nav-history-feedback').textContent=e.message;btn.disabled=false;}};card.append(btn);}
+   list.append(card);
+  }
+  $('nav-history-feedback').textContent=count+' registros · Página '+(navHistoryPage+1);
+  $('nav-history-prev').disabled=navHistoryPage===0;$('nav-history-next').disabled=(navHistoryPage+1)*20>=count;
+ }catch(e){if(seq===navHistoryRequest)$('nav-history-feedback').textContent='Error: '+e.message;}
+}
+if($('nav-history-day'))for(let i=1;i<=25;i++){const o=document.createElement('option');o.value=i;o.textContent='Día '+i;$('nav-history-day').append(o);}
+for(const id of ['nav-history-day','nav-history-state'])$(id)?.addEventListener('change',()=>{navHistoryPage=0;loadChristmasHistory();});
+$('nav-history-find')?.addEventListener('submit',e=>{e.preventDefault();navHistoryPage=0;loadChristmasHistory();});
+$('nav-history-prev')?.addEventListener('click',()=>{navHistoryPage=Math.max(0,navHistoryPage-1);loadChristmasHistory();});
+$('nav-history-next')?.addEventListener('click',()=>{navHistoryPage++;loadChristmasHistory();});
+$('logout')?.addEventListener('click',()=>{navHistoryRequest++;$('nav-history-list')?.replaceChildren();});
