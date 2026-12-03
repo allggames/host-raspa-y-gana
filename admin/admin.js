@@ -276,63 +276,119 @@ $("redeem").addEventListener("click",()=>{
   try{await enter();}catch(err){$("login-message").textContent=err.message;dashboardVisible(false);}
 })();
 
-/* Navidad HOST: usa la misma sesión administrativa con MFA. */
-let christmasLoading=false,christmasGeneration=0;
+/* Navidad HOST: calendario compacto y editor individual. */
+let christmasLoading=false,christmasGeneration=0,christmasSaving=false,christmasSelected=0,christmasRows=[],christmasDrafts=new Map();
+function christmasToday(){
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return +p.year===2026&&+p.month===12&&+p.day<=25?+p.day:0;
+}
 function selectChristmas(){
-  for(const game of ['scratch','wheel','christmas']){
-    $(game+'-dashboard').hidden=game!=='christmas';
-    const tab=$('tab-'+game);tab.className=game==='christmas'?'primary':'secondary';tab.setAttribute('aria-pressed',String(game==='christmas'));
-  }
-  loadChristmas();loadChristmasSwitch();loadChristmasHistory();loadNavStats();
+ for(const game of ['scratch','wheel','christmas']){
+  $(game+'-dashboard').hidden=game!=='christmas';
+  const tab=$('tab-'+game);tab.className=game==='christmas'?'primary':'secondary';tab.setAttribute('aria-pressed',String(game==='christmas'));
+ }
+ if(christmasDrafts.size||christmasSaving){renderChristmasCalendar();}else{loadChristmas();}
+ loadChristmasSwitch();loadChristmasHistory();loadNavStats();
 }
 function leaveChristmas(){
-  $('christmas-dashboard').hidden=true;
-  $('tab-christmas').className='secondary';
-  $('tab-christmas').setAttribute('aria-pressed','false');
-  christmasGeneration++;christmasLoading=false;
+ $('christmas-dashboard').hidden=true;$('tab-christmas').className='secondary';$('tab-christmas').setAttribute('aria-pressed','false');
+ christmasGeneration++;christmasLoading=false;$('christmas-refresh').disabled=christmasSaving;
+}
+function christmasNode(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el;}
+function renderChristmasCalendar(){
+ if(!christmasRows.length)return;
+ const root=$('christmas-days');let cal=$('christmas-calendar'),editor=$('christmas-editor');
+ if(!cal||!editor){
+  root.replaceChildren();
+  const layout=christmasNode('div','christmas-layout');
+  const calendarSide=christmasNode('div','christmas-calendar-side');
+  const legend=christmasNode('div','christmas-legend');
+  for(const [kind,label] of [['published','Habilitado'],['configured','Sin habilitar'],['empty','Sin premio']])legend.append(christmasNode('span','christmas-legend-'+kind,label));
+  cal=christmasNode('div','christmas-calendar');cal.id='christmas-calendar';cal.setAttribute('aria-label','Calendario de diciembre 2026');
+  editor=christmasNode('div','christmas-editor');editor.id='christmas-editor';
+  calendarSide.append(legend,cal);layout.append(calendarSide,editor);root.append(layout);
+ }
+ const today=christmasToday();
+ const configured=christmasRows.filter(x=>x.prize.trim()).length,published=christmasRows.filter(x=>x.published).length;
+ $('christmas-status').textContent=configured+' de 25 configurados · '+published+' habilitados'+(christmasDrafts.size?' · '+christmasDrafts.size+' sin guardar':'');
+ cal.replaceChildren();
+ for(const day of ['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'])cal.append(christmasNode('span','christmas-weekday',day));
+ // El 1 de diciembre de 2026 cae martes.
+ cal.append(christmasNode('span','christmas-calendar-blank'));
+ for(const item of christmasRows){
+  const state=item.published?'published':item.prize.trim()?'configured':'empty';
+  const b=christmasNode('button','christmas-date '+state+(item.day===christmasSelected?' selected':'')+(item.day===today?' is-today':''));b.type='button';
+  b.disabled=christmasSaving;b.setAttribute('aria-pressed',String(item.day===christmasSelected));
+  const draft=christmasDrafts.has(item.day);
+  const label=draft?'Sin guardar':item.published?'Habilitado':item.prize.trim()?'Sin habilitar':'Sin premio';
+  b.setAttribute('aria-label','Día '+item.day+', '+label+(item.day===today?', hoy':''));
+  b.append(christmasNode('strong','',String(item.day)),christmasNode('span','christmas-date-dot'+(draft?' draft':'')),christmasNode('small','',item.day===today?'HOY':draft?'EDITADO':state==='published'?'LISTO':state==='configured'?'BORRADOR':'—'));
+  b.title=label+(item.prize?' · '+item.prize:'');
+  b.onclick=()=>{if(christmasSaving)return;christmasSelected=item.day;renderChristmasCalendar();renderChristmasEditor();};
+  cal.append(b);
+ }
+}
+function renderChristmasEditor(){
+ const item=christmasRows.find(x=>x.day===christmasSelected),editor=$('christmas-editor');if(!item||!editor)return;
+ const draft=christmasDrafts.get(item.day)||item;
+ editor.replaceChildren();
+ const form=christmasNode('form','christmas-day');
+ const heading=christmasNode('div','christmas-editor-heading');
+ heading.append(christmasNode('h3','','DÍA '+item.day+' · DICIEMBRE'),christmasNode('span','christmas-editor-tag',item.day===christmasToday()?'HOY':item.day<christmasToday()?'FECHA PASADA':''));
+ const prizeLabel=christmasNode('label','','Premio'),prize=document.createElement('input');
+ prize.value=draft.prize;prize.maxLength=240;prize.placeholder='Ej.: 20% de descuento';prizeLabel.append(prize);
+ const termsLabel=christmasNode('label','','Condiciones (opcional)'),terms=document.createElement('textarea');
+ terms.value=draft.terms;terms.maxLength=500;terms.rows=5;terms.placeholder='Ej.: válido con una compra';termsLabel.append(terms);
+ const pubLabel=christmasNode('label','christmas-publish'),pub=document.createElement('input');pub.type='checkbox';pub.checked=draft.published;
+ pubLabel.append(pub,document.createTextNode('Habilitar este premio en su fecha'));
+ const save=christmasNode('button','primary','GUARDAR DÍA '+item.day);save.type='submit';
+ const feedback=christmasNode('p','feedback',christmasDrafts.has(item.day)?'Cambios sin guardar':item.published?'Premio habilitado':item.prize?'Premio configurado · sin habilitar':'Sin premio configurado');feedback.setAttribute('role','status');
+ const buttons=christmasNode('div','christmas-editor-actions');
+ const reset=christmasNode('button','secondary','Deshacer cambios');reset.type='button';reset.hidden=!christmasDrafts.has(item.day);
+ buttons.append(save,reset);form.append(heading,prizeLabel,termsLabel,pubLabel,buttons,feedback);editor.append(form);
+ function setBusy(v){for(const el of [prize,terms,pub,save,reset])el.disabled=v;}
+ setBusy(christmasSaving);
+ function values(){return {prize:prize.value,terms:terms.value,published:pub.checked};}
+ function changed(){
+  const v=values();if(v.prize===item.prize&&v.terms===item.terms&&v.published===item.published)christmasDrafts.delete(item.day);else christmasDrafts.set(item.day,v);
+  reset.hidden=!christmasDrafts.has(item.day);feedback.textContent=reset.hidden?'Sin cambios':'Cambios sin guardar';renderChristmasCalendar();
+ }
+ for(const el of [prize,terms])el.addEventListener('input',changed);
+ pub.addEventListener('change',changed);
+ reset.onclick=()=>{christmasDrafts.delete(item.day);renderChristmasCalendar();renderChristmasEditor();};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(christmasSaving)return;
+  const payload={prize:prize.value.trim(),terms:terms.value.trim(),published:pub.checked};
+  if(payload.published&&!payload.prize){feedback.textContent='Escribí un premio antes de habilitarlo.';return;}
+  christmasSaving=true;setBusy(true);$('christmas-refresh').disabled=true;renderChristmasCalendar();feedback.textContent='Guardando...';
+  const generation=christmasGeneration;
+  try{
+   const {data,error}=await db.from('host_christmas_days').update(payload).eq('day',item.day).select('day,prize,terms,published').single();
+   if(error||!data)throw error||Error('No se guardó el día.');
+   if(!christmasRows.includes(item))return;
+   Object.assign(item,data);christmasDrafts.delete(item.day);prize.value=item.prize;terms.value=item.terms;pub.checked=item.published;reset.hidden=true;
+   feedback.textContent='✓ Guardado correctamente';
+  }catch(err){feedback.textContent='Error: '+err.message;}
+  finally{christmasSaving=false;setBusy(false);$('christmas-refresh').disabled=christmasLoading;if(christmasRows.length)renderChristmasCalendar();}
+ };
 }
 async function loadChristmas(){
-  if(christmasLoading)return;
-  if($('dashboard').hidden)return;
-  const generation=++christmasGeneration;
-  christmasLoading=true;$('christmas-refresh').disabled=true;
-  $('christmas-status').textContent='Cargando calendario...';
-  try{
-    const {data,error}=await db.from('host_christmas_days').select('day,prize,terms,published').order('day');
-    if(generation!==christmasGeneration)return;
-    if(error)throw error;
-    if(data.length!==25)throw Error('No se pudieron cargar los 25 días. Verificá tu acceso con doble factor.');
-    const grid=$('christmas-days');grid.replaceChildren();
-    for(const item of data){
-      const form=document.createElement('form');form.className='christmas-day';
-      const title=document.createElement('h3');title.textContent='DÍA '+item.day+' · DICIEMBRE';
-      const prizeLabel=document.createElement('label');prizeLabel.textContent='Premio';
-      const prize=document.createElement('input');prize.value=item.prize;prize.maxLength=240;prize.placeholder='Ej.: 20% de descuento';prizeLabel.append(prize);
-      const termsLabel=document.createElement('label');termsLabel.textContent='Condiciones (opcional)';
-      const terms=document.createElement('textarea');terms.value=item.terms;terms.maxLength=500;terms.rows=2;terms.placeholder='Ej.: válido con una compra';termsLabel.append(terms);
-      const pubLabel=document.createElement('label');pubLabel.className='christmas-publish';
-      const pub=document.createElement('input');pub.type='checkbox';pub.checked=item.published;pubLabel.append(pub,document.createTextNode('Habilitar este premio en su fecha'));
-      const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='GUARDAR DÍA '+item.day;
-      const feedback=document.createElement('p');feedback.className='feedback';feedback.setAttribute('role','status');feedback.textContent=item.prize?'Configurado':'Sin premio configurado';
-      form.append(title,prizeLabel,termsLabel,pubLabel,save,feedback);
-      form.addEventListener('submit',async e=>{
-        e.preventDefault();if(pub.checked&&!prize.value.trim()){feedback.textContent='Escribí un premio antes de mostrarlo.';return;}
-        save.disabled=true;feedback.textContent='Guardando...';
-        try{
-          const {data,error}=await db.from('host_christmas_days').update({prize:prize.value.trim(),terms:terms.value.trim(),published:pub.checked}).eq('day',item.day).select('day').single();
-          if(error||!data)throw error||Error('No se guardó el día.');
-          feedback.textContent='✓ Guardado correctamente';
-        }catch(err){feedback.textContent='Error: '+err.message;}finally{save.disabled=false;}
-      });
-      grid.append(form);
-    }
-    $('christmas-status').textContent='25 días · Guardá cada día por separado.';
-  }catch(err){if(generation===christmasGeneration)$('christmas-status').textContent='No se pudo cargar: '+err.message;}
-  finally{if(generation===christmasGeneration){christmasLoading=false;$('christmas-refresh').disabled=false;}}
+ if(christmasLoading||christmasSaving||$('dashboard').hidden)return;
+ const generation=++christmasGeneration;christmasLoading=true;$('christmas-refresh').disabled=true;
+ $('christmas-status').textContent='Cargando calendario...';
+ try{
+  const {data,error}=await db.from('host_christmas_days').select('day,prize,terms,published').order('day');
+  if(generation!==christmasGeneration)return;
+  if(error)throw error;if(!Array.isArray(data)||data.length!==25)throw Error('No se pudieron cargar los 25 días. Verificá tu acceso con doble factor.');
+  christmasRows=data;christmasDrafts.clear();christmasSelected=christmasSelected||christmasToday()||1;
+  renderChristmasCalendar();renderChristmasEditor();
+ }catch(err){if(generation===christmasGeneration)$('christmas-status').textContent='No se pudo cargar: '+err.message;}
+ finally{if(generation===christmasGeneration){christmasLoading=false;$('christmas-refresh').disabled=false;}}
 }
 $('tab-christmas')?.addEventListener('click',selectChristmas);
-$('christmas-refresh')?.addEventListener('click',()=>{if(confirm('¿Actualizar? Se perderán los cambios sin guardar.'))loadChristmas();});
-for(const id of ['tab-scratch','tab-wheel','logout'])$(id)?.addEventListener('click',()=>{if($('christmas-dashboard'))leaveChristmas();if(id==='logout')$('christmas-days')?.replaceChildren();});
+$('christmas-refresh')?.addEventListener('click',()=>{if(!christmasDrafts.size||confirm('¿Actualizar? Se perderán los cambios sin guardar.'))loadChristmas();});
+for(const id of ['tab-scratch','tab-wheel','logout'])$(id)?.addEventListener('click',()=>{if($('christmas-dashboard'))leaveChristmas();if(id==='logout'){christmasRows=[];christmasDrafts.clear();christmasSelected=0;$('christmas-days')?.replaceChildren();}});
+window.addEventListener('beforeunload',event=>{if(christmasDrafts.size||christmasSaving){event.preventDefault();event.returnValue='';}});
 
 let navHistoryPage=0,navHistoryRequest=0;
 async function loadChristmasSwitch(){
