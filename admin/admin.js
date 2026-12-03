@@ -283,7 +283,7 @@ function selectChristmas(){
     $(game+'-dashboard').hidden=game!=='christmas';
     const tab=$('tab-'+game);tab.className=game==='christmas'?'primary':'secondary';tab.setAttribute('aria-pressed',String(game==='christmas'));
   }
-  loadChristmas();loadChristmasSwitch();loadChristmasHistory();
+  loadChristmas();loadChristmasSwitch();loadChristmasHistory();loadNavStats();
 }
 function leaveChristmas(){
   $('christmas-dashboard').hidden=true;
@@ -368,7 +368,7 @@ async function loadChristmasHistory(){
    const expired=Date.parse(p.expires_at)<=Date.now();
    for(const [tag,value] of [['strong','DÍA '+p.day+' · '+p.name],['span',p.phone],['strong',p.prize],['small',p.terms],['small','Código: '+p.claim_code],['small','Vence: '+formattedDate(p.expires_at)],['small',p.redeemed_at?'CANJEADO: '+formattedDate(p.redeemed_at):expired?'VENCIDO':'PENDIENTE']]){const el=document.createElement(tag);el.textContent=value;info.append(el);}
    card.append(info);
-   if(!p.redeemed_at&&!expired){const btn=document.createElement('button');btn.className='primary';btn.textContent='MARCAR ENTREGADO';btn.onclick=async()=>{if(!confirm('¿Confirmás que ya entregaste '+p.prize+' a '+p.name+'?'))return;btn.disabled=true;try{const {data,error}=await db.rpc('host_christmas_redeem',{p_code:p.claim_code});if(error||data!==true)throw error||Error('El cupón ya no está disponible.');await loadChristmasHistory();}catch(e){$('nav-history-feedback').textContent=e.message;btn.disabled=false;}};card.append(btn);}
+   if(!p.redeemed_at&&!expired){const btn=document.createElement('button');btn.className='primary';btn.textContent='MARCAR ENTREGADO';btn.onclick=async()=>{if(!confirm('¿Confirmás que ya entregaste '+p.prize+' a '+p.name+'?'))return;btn.disabled=true;try{const {data,error}=await db.rpc('host_christmas_redeem',{p_code:p.claim_code});if(error||data!==true)throw error||Error('El cupón ya no está disponible.');await loadChristmasHistory();loadNavStats();}catch(e){$('nav-history-feedback').textContent=e.message;btn.disabled=false;}};card.append(btn);}
    list.append(card);
   }
   $('nav-history-feedback').textContent=count+' registros · Página '+(navHistoryPage+1);
@@ -381,3 +381,22 @@ $('nav-history-find')?.addEventListener('submit',e=>{e.preventDefault();navHisto
 $('nav-history-prev')?.addEventListener('click',()=>{navHistoryPage=Math.max(0,navHistoryPage-1);loadChristmasHistory();});
 $('nav-history-next')?.addEventListener('click',()=>{navHistoryPage++;loadChristmasHistory();});
 $('logout')?.addEventListener('click',()=>{navHistoryRequest++;$('nav-history-list')?.replaceChildren();});
+
+async function loadNavStats(){
+ const root=$('nav-stats');if(!root||$('dashboard').hidden)return;
+ const day=$('nav-history-day').value,now=new Date().toISOString();
+ try{
+  const counts=await Promise.all(['total','pending','redeemed','expired'].map(async state=>{
+   let q=db.from('host_christmas_claims').select('day',{count:'exact',head:true});
+   if(day)q=q.eq('day',Number(day));
+   if(state==='pending')q=q.is('redeemed_at',null).gt('expires_at',now);
+   if(state==='redeemed')q=q.not('redeemed_at','is',null);
+   if(state==='expired')q=q.is('redeemed_at',null).lte('expires_at',now);
+   const {count,error}=await q;if(error)throw error;return [state,count];
+  }));
+  if($('dashboard').hidden||$('nav-history-day').value!==day)return;
+  for(const [state,count] of counts)$('nav-stat-'+state).textContent=Number(count||0).toLocaleString('es-AR');
+ }catch{for(const state of ['total','pending','redeemed','expired'])$('nav-stat-'+state).textContent='—';}
+}
+$('nav-history-day')?.addEventListener('change',loadNavStats);
+$('nav-history-find')?.addEventListener('submit',loadNavStats);
