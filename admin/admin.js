@@ -292,7 +292,7 @@ function selectChristmas(){
 }
 function leaveChristmas(){
  $('christmas-dashboard').hidden=true;$('tab-christmas').className='secondary';$('tab-christmas').setAttribute('aria-pressed','false');
- christmasGeneration++;christmasLoading=false;$('christmas-refresh').disabled=christmasSaving;
+ christmasGeneration++;christmasLoading=false;$('christmas-days').inert=false;$('christmas-refresh').disabled=christmasSaving;
 }
 function christmasNode(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el;}
 function renderChristmasCalendar(){
@@ -374,7 +374,7 @@ function renderChristmasEditor(){
 }
 async function loadChristmas(){
  if(christmasLoading||christmasSaving||$('dashboard').hidden)return;
- const generation=++christmasGeneration;christmasLoading=true;$('christmas-refresh').disabled=true;
+ const generation=++christmasGeneration;christmasLoading=true;$('christmas-refresh').disabled=true;$('christmas-days').inert=true;
  $('christmas-status').textContent='Cargando calendario...';
  try{
   const {data,error}=await db.from('host_christmas_days').select('day,prize,terms,published').order('day');
@@ -383,7 +383,7 @@ async function loadChristmas(){
   christmasRows=data;christmasDrafts.clear();christmasSelected=christmasSelected||christmasToday()||1;
   renderChristmasCalendar();renderChristmasEditor();
  }catch(err){if(generation===christmasGeneration)$('christmas-status').textContent='No se pudo cargar: '+err.message;}
- finally{if(generation===christmasGeneration){christmasLoading=false;$('christmas-refresh').disabled=false;}}
+ finally{if(generation===christmasGeneration){christmasLoading=false;$('christmas-days').inert=false;$('christmas-refresh').disabled=false;}}
 }
 $('tab-christmas')?.addEventListener('click',selectChristmas);
 $('christmas-refresh')?.addEventListener('click',()=>{if(!christmasDrafts.size||confirm('¿Actualizar? Se perderán los cambios sin guardar.'))loadChristmas();});
