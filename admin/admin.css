@@ -41,3 +41,15 @@
 #wheel-filter{display:block;width:100%;max-width:410px;margin:9px 0 16px;padding:12px;border-radius:9px;background:#1a1716;color:white;border:1px solid #9e4a29}
 .wheel-player{color:#f7c477;font-weight:800;font-size:13px}
 .wheel-meta{font-size:12px;color:#d6bbad;overflow-wrap:anywhere}
+
+/* Raspa y Ganá: tres vistas compactas con paginación independiente */
+.scratch-prize-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.scratch-prize-tabs button{min-width:0;min-height:52px;border-radius:11px;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:center}
+.scratch-prize-tabs button span{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
+#expired-section .expired-card{border-color:#a64b42;background:#28130f}
+#expired-section .expired-label{color:#ff8b83;font-size:13px;font-weight:900;letter-spacing:.35px}
+@media(max-width:650px){
+ .scratch-prize-tabs{gap:6px}
+ .scratch-prize-tabs button{font-size:11px;padding:10px 5px;min-height:55px;gap:4px;flex-wrap:wrap}
+ .scratch-prize-tabs button span{font-size:10px}
+}
