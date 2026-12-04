@@ -3,8 +3,21 @@ import {requireHostAdminMfa} from "./admin-mfa.js";
 
 const db=createClient("https://ewfblytwbmzclygiwqcy.supabase.co","sb_publishable_DDDdcBd3TlGMkdrD0NSODw_0ENzS4C1");
 const $=id=>document.getElementById(id);
-let current=null,busy=false,pendingOffset=0,pendingItems=[],pendingLoading=false,redeemedOffset=0,redeemedLoading=false;
-const pageSize=30;
+let current=null,busy=false,pendingOffset=0,pendingItems=[],pendingLoading=false,pendingHasMore=false,redeemedOffset=0,redeemedLoading=false,redeemedHasMore=false,expiredOffset=0,expiredLoading=false,expiredHasMore=false,activeScratchTab="pending";
+const pageSize=15;
+function chooseScratchTab(state){
+ activeScratchTab=state;
+ for(const tab of ["pending","redeemed","expired"]){
+   const selected=tab===state;
+   $("scratch-tab-"+tab).className=selected?"primary":"secondary";
+   $("scratch-tab-"+tab).setAttribute("aria-pressed",String(selected));
+   $(tab+"-section").hidden=!selected;
+ }
+ if(state==="pending")loadPending();
+ else if(state==="redeemed")loadRedeemed();
+ else loadExpired();
+}
+
 function remaining(expiresAt){
  if(!expiresAt)return "—";
  const ms=Date.parse(expiresAt)-Date.now();
@@ -63,12 +76,14 @@ async function enter(){
   const verified=await requireHostAdminMfa(db);
   if(!verified)return;
   dashboardVisible(true);
-  await Promise.all([refresh(),loadPending(),loadRedeemed()]);
+  await Promise.all([refresh(),loadPending(),loadRedeemed(),loadExpired()]);
 }
 async function refresh(){
   try{
     const totals=await invoke("host_scratch_admin_overview");
     for(const key of ["total","ready","played","redeemed","expired"])$("stat-"+key).textContent=Number(totals[key]||0).toLocaleString("es-AR");
+    for(const [tab,key] of [["pending","played"],["redeemed","redeemed"],["expired","expired"]])
+      $("scratch-count-"+tab).textContent="("+Number(totals[key]||0).toLocaleString("es-AR")+")";
   }catch(err){message("Error al actualizar: "+err.message,true);}
 }
 
@@ -78,8 +93,10 @@ async function loadPending(){
   $("pending-refresh").disabled=true;
   $("pending-status").textContent="Cargando premios pendientes...";
   try{
-    const data=await invoke("host_scratch_admin_pending",{p_limit:pageSize,p_offset:pendingOffset});
-    pendingItems=Array.isArray(data?.items)?data.items:[];
+    const data=await invoke("host_scratch_admin_pending",{p_limit:pageSize+1,p_offset:pendingOffset});
+    const rows=Array.isArray(data?.items)?data.items:[];
+    pendingHasMore=rows.length>pageSize;
+    pendingItems=rows.slice(0,pageSize);
     renderPending();
     $("pending-status").textContent=pendingItems.length
       ? "Mostrando "+(pendingOffset+1)+" a "+(pendingOffset+pendingItems.length)+" de los pendientes."
@@ -131,7 +148,7 @@ function renderPending(){
     list.append(article);
   }
   $("pending-prev").hidden=pendingOffset===0;
-  $("pending-next").hidden=pendingItems.length<pageSize;
+  $("pending-next").hidden=!pendingHasMore;
   $("pending-page").textContent="Página "+(Math.floor(pendingOffset/pageSize)+1);
   updateExpiryUI();
 }
@@ -142,8 +159,10 @@ async function loadRedeemed(){
   $("redeemed-refresh").disabled=true;
   $("redeemed-status").textContent="Cargando premios canjeados...";
   try{
-    const data=await invoke("host_scratch_admin_redeemed",{p_limit:pageSize,p_offset:redeemedOffset});
-    const items=Array.isArray(data?.items)?data.items:[];
+    const data=await invoke("host_scratch_admin_redeemed",{p_limit:pageSize+1,p_offset:redeemedOffset});
+    const rows=Array.isArray(data?.items)?data.items:[];
+    redeemedHasMore=rows.length>pageSize;
+    const items=rows.slice(0,pageSize);
     const list=$("redeemed-list");
     list.replaceChildren();
     for(const p of items){
@@ -171,7 +190,7 @@ async function loadRedeemed(){
       list.append(article);
     }
     $("redeemed-prev").hidden=redeemedOffset===0;
-    $("redeemed-next").hidden=items.length<pageSize;
+    $("redeemed-next").hidden=!redeemedHasMore;
     $("redeemed-page").textContent="Página "+(Math.floor(redeemedOffset/pageSize)+1);
     $("redeemed-status").textContent=items.length
       ?"Mostrando "+(redeemedOffset+1)+" a "+(redeemedOffset+items.length)+" de los canjes."
@@ -182,6 +201,45 @@ async function loadRedeemed(){
   }finally{
     redeemedLoading=false;
     $("redeemed-refresh").disabled=false;
+  }
+}
+
+async function loadExpired(){
+  if(expiredLoading)return;
+  expiredLoading=true;
+  $("expired-refresh").disabled=true;
+  $("expired-status").textContent="Cargando premios vencidos...";
+  try{
+    const data=await invoke("host_scratch_admin_expired",{p_limit:pageSize+1,p_offset:expiredOffset});
+    const rows=Array.isArray(data?.items)?data.items:[];
+    expiredHasMore=rows.length>pageSize;
+    const items=rows.slice(0,pageSize);
+    const list=$("expired-list");list.replaceChildren();
+    for(const p of items){
+      const article=document.createElement("article");article.className="pending-card expired-card";
+      const details=document.createElement("div");details.className="pending-details";
+      for(const [tag,cls,value] of [
+        ["span","pending-number","TARJETA Nº "+String(p.serial).padStart(6,"0")],
+        ["strong","pending-prize",p.prize],
+        ["span","pending-code","Código: "+(p.claim_code||"—")],
+        ["small","pending-date","Jugado: "+formattedDate(p.scratched_at)],
+        ["small","pending-date","Venció: "+formattedDate(p.expires_at)],
+        ["strong","expired-label","CUPÓN VENCIDO"]]){
+        const el=document.createElement(tag);el.className=cls;el.textContent=value;details.append(el);
+      }
+      article.append(details);list.append(article);
+    }
+    $("expired-prev").hidden=expiredOffset===0;
+    $("expired-next").hidden=!expiredHasMore;
+    $("expired-page").textContent="Página "+(Math.floor(expiredOffset/pageSize)+1);
+    $("expired-status").textContent=items.length
+      ?"Mostrando "+(expiredOffset+1)+" a "+(expiredOffset+items.length)+" de los vencidos."
+      :expiredOffset===0?"No hay premios vencidos.":"No hay más vencidos en esta página.";
+  }catch(err){
+    $("expired-list").replaceChildren();
+    $("expired-status").textContent="No se pudo cargar la lista: "+err.message;
+  }finally{
+    expiredLoading=false;$("expired-refresh").disabled=false;
   }
 }
 
@@ -201,7 +259,7 @@ async function deliver(code,serial){
     const result=await invoke("host_scratch_redeem",{p_claim_code:code});
     if(result.state!=="redeemed")throw Error(result.state==="expired"?"CUPÓN VENCIDO: pasaron los 7 días.":result.state==="invalid"?"Código no reconocido":"Esta tarjeta ya no está pendiente.");
     if(current?.claim_code===code)await lookup(code);
-    await Promise.all([refresh(),loadRedeemed()]);
+    await Promise.all([refresh(),loadRedeemed(),loadExpired()]);
     if(pendingOffset>0&&pendingItems.length===1)pendingOffset=Math.max(0,pendingOffset-pageSize);
     $("pending-status").textContent="✅ Premio entregado correctamente.";
   }catch(err){
@@ -255,13 +313,19 @@ $("login-form").addEventListener("submit",async event=>{
 $("logout").addEventListener("click",async()=>{
   await db.auth.signOut();current=null;dashboardVisible(false);$("login-form").reset();render(null);
 });
+for(const tab of ["pending","redeemed","expired"]){
+  $("scratch-tab-"+tab).addEventListener("click",()=>chooseScratchTab(tab));
+}
+$("expired-refresh").addEventListener("click",()=>{expiredOffset=0;loadExpired();});
+$("expired-prev").addEventListener("click",()=>{expiredOffset=Math.max(0,expiredOffset-pageSize);loadExpired();});
+$("expired-next").addEventListener("click",()=>{if(expiredHasMore){expiredOffset+=pageSize;loadExpired();}});
 $("redeemed-refresh").addEventListener("click",()=>{redeemedOffset=0;loadRedeemed();});
 $("redeemed-prev").addEventListener("click",()=>{redeemedOffset=Math.max(0,redeemedOffset-pageSize);loadRedeemed();});
-$("redeemed-next").addEventListener("click",()=>{redeemedOffset+=pageSize;loadRedeemed();});
-$("refresh").addEventListener("click",async()=>{await Promise.all([refresh(),loadPending(),loadRedeemed()]);});
+$("redeemed-next").addEventListener("click",()=>{if(redeemedHasMore){redeemedOffset+=pageSize;loadRedeemed();}});
+$("refresh").addEventListener("click",async()=>{await Promise.all([refresh(),loadPending(),loadRedeemed(),loadExpired()]);});
 $("pending-refresh").addEventListener("click",()=>{pendingOffset=0;loadPending();});
 $("pending-prev").addEventListener("click",()=>{pendingOffset=Math.max(0,pendingOffset-pageSize);loadPending();});
-$("pending-next").addEventListener("click",()=>{pendingOffset+=pageSize;loadPending();});
+$("pending-next").addEventListener("click",()=>{if(pendingHasMore){pendingOffset+=pageSize;loadPending();}});
 $("lookup-form").addEventListener("submit",async event=>{
   event.preventDefault();
   await lookup($("lookup-input").value);
