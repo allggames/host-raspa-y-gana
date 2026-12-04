@@ -7,8 +7,8 @@
 <title>HOST | Administrador de juegos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./admin.css?v=4">
-<script type="module" src="./admin.js?v=8"></script>
+<link rel="stylesheet" href="./admin.css?v=scratch-status-tabs-15-v1">
+<script type="module" src="./admin.js?v=scratch-status-tabs-15-v1"></script>
 <script type="module" src="./wheel-admin.js?v=6"></script>
 <style>
 #wheel-dashboard .wheel-date-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}
@@ -131,12 +131,17 @@
         <p class="muted notice">Verificá el premio físicamente antes de confirmar. La acción no se puede repetir.</p>
       </div>
     </section>
+    <nav class="scratch-prize-tabs" aria-label="Estado de premios Raspa y Ganá">
+      <button type="button" class="primary" id="scratch-tab-pending" aria-pressed="true">⏳ Pendientes <span id="scratch-count-pending"></span></button>
+      <button type="button" class="secondary" id="scratch-tab-redeemed" aria-pressed="false">✅ Entregados <span id="scratch-count-redeemed"></span></button>
+      <button type="button" class="secondary" id="scratch-tab-expired" aria-pressed="false">⌛ Vencidos <span id="scratch-count-expired"></span></button>
+    </nav>
     <section class="panel" id="pending-section">
       <div class="pending-header">
         <div><p class="eyebrow">ENTREGAS</p><h2>PREMIOS PENDIENTES DE ENTREGA</h2></div>
         <button class="secondary" type="button" id="pending-refresh">Actualizar lista</button>
       </div>
-      <p class="muted">Premios ganados y sin entregar, incluidos los vencidos. Cada cupón vence exactamente 7 días después de jugar.</p>
+      <p class="muted">Solo premios ganados que todavía están dentro del plazo de 7 días para retirar.</p>
       <p id="pending-status" class="feedback" role="status"></p>
       <div id="pending-list" class="pending-list"></div>
       <div class="pending-pagination">
@@ -145,7 +150,7 @@
         <button type="button" id="pending-next" class="secondary" hidden>Ver más</button>
       </div>
     </section>
-    <section class="panel" id="redeemed-section">
+    <section class="panel" id="redeemed-section" hidden>
       <div class="pending-header">
         <div><p class="eyebrow">HISTORIAL</p><h2>PREMIOS CANJEADOS</h2></div>
         <button class="secondary" type="button" id="redeemed-refresh">Actualizar historial</button>
@@ -157,6 +162,20 @@
         <button type="button" id="redeemed-prev" class="secondary" hidden>Anterior</button>
         <span id="redeemed-page" class="muted"></span>
         <button type="button" id="redeemed-next" class="secondary" hidden>Ver más</button>
+      </div>
+    </section>
+    <section class="panel" id="expired-section" hidden>
+      <div class="pending-header">
+        <div><p class="eyebrow">PLAZO FINALIZADO</p><h2>PREMIOS VENCIDOS</h2></div>
+        <button class="secondary" type="button" id="expired-refresh">Actualizar lista</button>
+      </div>
+      <p class="muted">Premios que no fueron retirados dentro de los 7 días. No pueden marcarse como entregados.</p>
+      <p id="expired-status" class="feedback" role="status"></p>
+      <div id="expired-list" class="pending-list"></div>
+      <div class="pending-pagination">
+        <button type="button" id="expired-prev" class="secondary" hidden>Anterior</button>
+        <span id="expired-page" class="muted"></span>
+        <button type="button" id="expired-next" class="secondary" hidden>Siguiente</button>
       </div>
     </section>
     <button type="button" class="secondary refresh" id="refresh">Actualizar contadores</button>
